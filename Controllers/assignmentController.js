@@ -251,13 +251,25 @@ export const getTelecallerStats = async (req, res) => {
       }
     }
 
-    const totalLeads = await studentModel.countDocuments(matchConditions);
+    // Deduplicate students by mobile (take latest registration, matching Manage Students table)
+    const uniqueStudentDocs = await studentModel.aggregate([
+      { $match: matchConditions },
+      { $sort: { createdAt: -1 } },
+      {
+        $group: {
+          _id: "$mobile",
+          studentId: { $first: "$_id" }
+        }
+      },
+      { $project: { _id: "$studentId" } }
+    ]);
 
-    // Group remarks by student
-    const studentDocs = await studentModel.find(matchConditions).select("_id").lean();
-    const studentIds = studentDocs.map(s => s._id);
+    const totalLeads = uniqueStudentDocs.length;
+    const studentIds = uniqueStudentDocs.map(s => s._id);
 
-    const remarks = await remarkModel.find({ student: { $in: studentIds } }).sort({ createdAt: -1 });
+    const remarks = studentIds.length > 0
+      ? await remarkModel.find({ student: { $in: studentIds } }).sort({ createdAt: -1 })
+      : [];
 
     // Calculate start of today (IST / UTC)
     const now = new Date();
