@@ -320,12 +320,12 @@ export const getAssesmentByStatus = async (req, res) => {
     const search = req.query.search?.trim(); // name / code / remark
     const date = req.query.date?.trim();     // DD/MM/YYYY
 
-    // ===== base filter =====
-    let filter = { ...statusFilter };
+    // ===== base filter (status + search + date, independent of selected assessmentType tab) =====
+    let baseFilter = { ...statusFilter };
 
     // ===== text search =====
     if (search) {
-      filter.$or = [
+      baseFilter.$or = [
         { assessmentName: { $regex: search, $options: "i" } },
         { assessmentCode: { $regex: search, $options: "i" } },
         { remark: { $regex: search, $options: "i" } },
@@ -340,7 +340,7 @@ export const getAssesmentByStatus = async (req, res) => {
         const startOfDay = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
         const endOfDay = new Date(`${year}-${month}-${day}T23:59:59.999Z`);
 
-        filter.startDateTime = {
+        baseFilter.startDateTime = {
           $gte: startOfDay,
           $lte: endOfDay,
         };
@@ -348,46 +348,20 @@ export const getAssesmentByStatus = async (req, res) => {
     }
 
     // ===== tab filter (assessmentType) =====
+    let filter = { ...baseFilter };
     const assessmentType = req.query.assessmentType?.trim();
     if (assessmentType && assessmentType !== "All") {
       filter.assessmentType = assessmentType;
     }
 
-    // Calculate tab counts under search/date filter (INDEPENDENT of current tab status)
-    const baseFilterWithoutStatus = {};
-    if (search) {
-      baseFilterWithoutStatus.$or = [
-        { assessmentName: { $regex: search, $options: "i" } },
-        { assessmentCode: { $regex: search, $options: "i" } },
-        { remark: { $regex: search, $options: "i" } },
-      ];
-    }
-    if (date) {
-      const [day, month, year] = date.split("/");
-      if (day && month && year) {
-        baseFilterWithoutStatus.startDateTime = {
-          $gte: new Date(`${year}-${month}-${day}T00:00:00.000Z`),
-          $lte: new Date(`${year}-${month}-${day}T23:59:59.999Z`),
-        };
-      }
-    }
-
-    const allTypeCount = await assessmentModel.countDocuments(baseFilterWithoutStatus);
-    const inactiveCount = await assessmentModel.countDocuments({
-      ...baseFilterWithoutStatus,
-      status: false
-    });
-    const trainingClassCount = await assessmentModel.countDocuments({
-      ...baseFilterWithoutStatus,
-      assessmentType: "Training Class"
-    });
-    const collegeWorkshopCount = await assessmentModel.countDocuments({
-      ...baseFilterWithoutStatus,
-      assessmentType: "College Workshop"
-    });
-
-    // ===== total count (PURE FILTERED DATA) =====
-    const totalCount = await assessmentModel.countDocuments(filter);
+    // Calculate tab counts under current status/search/date filter
+    const [allTypeCount, inactiveCount, trainingClassCount, collegeWorkshopCount, totalCount] = await Promise.all([
+      assessmentModel.countDocuments(baseFilter),
+      assessmentModel.countDocuments({ ...baseFilter, status: false }),
+      assessmentModel.countDocuments({ ...baseFilter, assessmentType: "Training Class" }),
+      assessmentModel.countDocuments({ ...baseFilter, assessmentType: "College Workshop" }),
+      assessmentModel.countDocuments(filter),
+    ]);
 
     const assessments = await assessmentModel
       .find(filter)
