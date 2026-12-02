@@ -7,6 +7,7 @@ import assessmentModel from "../Models/assesmentModel.js";
 import resultModel from "../Models/resultModel.js";
 import topicModel from "../Models/topic.js";
 import questionModel from "../Models/questionModel.js";
+import assignmentModel from "../Models/assignmentModel.js";
 import { sendOtpEmail, sendDownloadOtpEmail } from "../utils/mailer.js";
 
 // In-memory OTP store: { email: { otp, expiresAt, pendingData } }
@@ -174,7 +175,51 @@ export const getAdmin = async (req, res) => {
         ]
       };
     }
-    const admin = await amdidnModel.find(query).select('-password');
+    const adminList = await amdidnModel.find(query).select('-password').lean();
+    const userIds = adminList.map((u) => u._id);
+
+    const activeAssignments = userIds.length > 0
+      ? await assignmentModel.find({
+          assignedTo: { $in: userIds },
+          status: "active",
+        }).sort({ createdAt: -1 }).lean()
+      : [];
+
+    const assignmentMap = new Map();
+    activeAssignments.forEach((a) => {
+      const key = String(a.assignedTo);
+      if (!assignmentMap.has(key)) {
+        assignmentMap.set(key, { colleges: [], assessments: [] });
+      }
+      const entry = assignmentMap.get(key);
+      if (a.type === "college") {
+        entry.colleges.push({
+          _id: a._id,
+          name: a.targetName,
+          targetId: a.targetId,
+          assignedAt: a.createdAt,
+        });
+      } else if (a.type === "assessment") {
+        entry.assessments.push({
+          _id: a._id,
+          name: a.targetName,
+          code: a.targetId,
+          assignedAt: a.createdAt,
+        });
+      }
+    });
+
+    const admin = adminList.map((u) => {
+      const info = assignmentMap.get(String(u._id)) || { colleges: [], assessments: [] };
+      return {
+        ...u,
+        assignedColleges: info.colleges,
+        assignedCollegesCount: info.colleges.length,
+        assignedAssessments: info.assessments,
+        assignedAssessmentsCount: info.assessments.length,
+      };
+    });
+
     res.status(200).json({ success: true, admin });
   } catch (error) {
     res.status(500).json({ success: false, message: "Internal server error" });
