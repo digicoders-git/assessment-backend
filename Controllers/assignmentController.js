@@ -6,6 +6,8 @@ import assessmentModel from "../Models/assesmentModel.js";
 import studentModel from "../Models/studentModel.js";
 import remarkModel from "../Models/remarkModel.js";
 
+const escapeRegExp = (str = "") => String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 // 1. Get options with assignment status (Colleges & Assessments)
 export const getAssignableItems = async (req, res) => {
   try {
@@ -397,7 +399,7 @@ export const getUserLeadReport = async (req, res) => {
 
     // Optional query filters
     if (college && college !== "all") {
-      studentMatch.college = { $regex: college.trim(), $options: "i" };
+      studentMatch.college = { $regex: escapeRegExp(college.trim()), $options: "i" };
     }
     if (assessmentCode && assessmentCode !== "all") {
       studentMatch.code = assessmentCode;

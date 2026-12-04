@@ -9,6 +9,8 @@ import assignmentModel from "../Models/assignmentModel.js";
 import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 
+const escapeRegExp = (str = "") => String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 
 export const studen_reg_without_contact = async (req, res) => {
   try {
@@ -213,15 +215,15 @@ export const getAllStudent = async (req, res) => {
     // ---------- FILTERS ----------
     // ---------- FILTERS (PARTIAL + CASE INSENSITIVE) ----------
     if (college) {
-      matchStage.college = { $regex: college.trim(), $options: "i" };
+      matchStage.college = { $regex: escapeRegExp(college.trim()), $options: "i" };
     }
 
     if (course) {
-      matchStage.course = { $regex: course.trim(), $options: "i" };
+      matchStage.course = { $regex: escapeRegExp(course.trim()), $options: "i" };
     }
 
     if (year) {
-      matchStage.year = { $regex: year.trim(), $options: "i" };
+      matchStage.year = { $regex: escapeRegExp(year.trim()), $options: "i" };
     }
 
 
@@ -230,7 +232,7 @@ export const getAllStudent = async (req, res) => {
       const digitSearch = search.replace(/\D/g, "");
 
       const searchOr = [
-        { name: { $regex: search.trim(), $options: "i" } }
+        { name: { $regex: escapeRegExp(search.trim()), $options: "i" } }
       ];
 
       if (digitSearch) {
@@ -429,19 +431,19 @@ export const getStudentByAssesmet = async (req, res) => {
     }
 
     if (college && college !== "all") {
-      matchStage.college = { $regex: college.trim(), $options: "i" };
+      matchStage.college = { $regex: escapeRegExp(college.trim()), $options: "i" };
     }
 
     if (year && year !== "all") {
-      matchStage.year = { $regex: year.trim(), $options: "i" };
+      matchStage.year = { $regex: escapeRegExp(year.trim()), $options: "i" };
     }
 
     if (course && course !== "all") {
-      matchStage.course = { $regex: course.trim(), $options: "i" };
+      matchStage.course = { $regex: escapeRegExp(course.trim()), $options: "i" };
     }
 
     if (search && search.trim()) {
-      const orConditions = [{ name: { $regex: search, $options: "i" } }];
+      const orConditions = [{ name: { $regex: escapeRegExp(search.trim()), $options: "i" } }];
       const mobileSearch = search.replace(/\D/g, "");
       if (mobileSearch) orConditions.push({ mobile: Number(mobileSearch) });
       

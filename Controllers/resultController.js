@@ -209,7 +209,7 @@ export const getResultsByAssessmentId = async (req, res) => {
 
     // Apply filters
     const matchFilter = {};
-    if (college && college !== "all") matchFilter["student.college"] = { $regex: college, $options: "i" };
+    if (college && college !== "all") matchFilter["student.college"] = { $regex: escapeRegExp(college.trim()), $options: "i" };
     
     if (year && year !== "all") {
       const yearPattern = String(year).split(",").map(y => y.trim()).filter(Boolean).map(escapeRegExp).join("|");
@@ -759,7 +759,7 @@ export const downloadAssessmentResultsExcel = async (req, res) => {
     };
 
     const studentMatch = {};
-    if (college && college !== "all") studentMatch["student.college"] = { $regex: college, $options: "i" };
+    if (college && college !== "all") studentMatch["student.college"] = { $regex: escapeRegExp(college.trim()), $options: "i" };
     
     if (year && year !== "all") {
       const yearPattern = String(year).split(",").map(y => y.trim()).filter(Boolean).map(escapeRegExp).join("|");
